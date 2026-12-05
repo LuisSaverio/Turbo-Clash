@@ -1,0 +1,2134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Turbo Clash — Local 1v1 Split-Screen Racer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,700;1,700&family=Inter:wght@400;600;700;800&display=swap');
+
+    :root {
+      --font-display: 'Chakra Petch', sans-serif;
+      --font-sans: 'Inter', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #070b14;
+      color: #f8fafc;
+      font-family: var(--font-sans);
+    }
+
+    .font-display {
+      font-family: var(--font-display);
+    }
+
+    .arcade-btn {
+      font-family: var(--font-display);
+      transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), 0 10px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .arcade-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-2px);
+    }
+
+    .arcade-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5), 0 4px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 16px rgba(56, 189, 248, 0.35); }
+      50% { box-shadow: 0 0 28px rgba(250, 204, 21, 0.55); }
+    }
+
+    .lucky-pulse {
+      animation: pulseGlow 1.8s infinite ease-in-out;
+    }
+
+    canvas {
+      display: block;
+    }
+  </style>
+</head>
+<body class="w-screen h-screen overflow-hidden bg-slate-950 text-slate-100">
+
+  <!-- TOP / GARAGE LOBBY OVERLAY -->
+  <div id="lobbyScreen" class="fixed inset-0 z-30 flex flex-col justify-between p-3 sm:p-5 lg:p-6 overflow-y-auto bg-gradient-to-br from-slate-950 via-[#0b1326] to-slate-950">
+    <!-- Header Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800/80">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-cyan-400 via-blue-600 to-amber-400 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <!-- Inline SVG Lightning Bolt / Racer Emblem -->
+          <svg class="w-6 h-6 sm:w-7 sm:h-7 text-slate-950" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display text-xl sm:text-3xl font-bold tracking-wider uppercase italic text-white">
+              Turbo Clash <span class="text-amber-400">1v1</span>
+            </h1>
+            <span class="hidden sm:inline-block px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
+              Split-Screen Chaos
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400">Pick your machines, smash Lucky Boxes, and out-drive your rival.</p>
+        </div>
+      </div>
+
+      <!-- Track & Laps Quick Config -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2 text-xs sm:text-sm">
+          <span class="text-slate-400 font-medium">Circuit:</span>
+          <select id="circuitSelect" class="bg-slate-900/90 text-amber-300 font-semibold rounded-lg px-2 py-1 border border-slate-700 focus:outline-none focus:border-amber-400 cursor-pointer">
+            <option value="sunset">Sunset Grand Prix</option>
+            <option value="neon">Cyber Grid Loop</option>
+            <option value="canyon">Redstone Switchbacks</option>
+          </select>
+        </div>
+
+        <div class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2 text-xs sm:text-sm">
+          <span class="text-slate-400 font-medium">Laps:</span>
+          <select id="lapsSelect" class="bg-slate-900/90 text-cyan-300 font-semibold rounded-lg px-2 py-1 border border-slate-700 focus:outline-none focus:border-cyan-400 cursor-pointer">
+            <option value="2">2 Laps</option>
+            <option value="3" selected>3 Laps</option>
+            <option value="5">5 Laps</option>
+          </select>
+        </div>
+
+        <button id="soundToggleBtn" class="arcade-btn glass-panel rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer" title="Toggle Sound Effects">
+          <span id="soundIcon">🔊</span>
+          <span id="soundLabel">SFX On</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Driver Selection -->
+    <main class="grid grid-cols-1 lg:grid-cols-2 gap-4 my-3 flex-1 items-stretch">
+      <!-- PLAYER 1 CARD -->
+      <section class="glass-panel rounded-2xl p-3 sm:p-4 flex flex-col justify-between border-t-4 border-t-cyan-400">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 font-display font-bold text-xs sm:text-sm tracking-wider uppercase border border-cyan-400/30">
+                Player 1 • Top / Left
+              </span>
+              <span class="text-xs text-slate-400 hidden sm:inline">WASD + Space Ability</span>
+            </div>
+            <div id="p1SelectedName" class="font-display font-bold text-sm sm:text-base text-cyan-300 uppercase tracking-wide"></div>
+          </div>
+
+          <!-- P1 Car Grid -->
+          <div id="p1CarGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3"></div>
+        </div>
+
+        <!-- P1 Stats + Controls Hint -->
+        <div class="bg-slate-900/75 rounded-xl p-3 border border-slate-800">
+          <div id="p1Stats" class="space-y-1.5 text-xs mb-2.5"></div>
+          <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-400 pt-2 border-t border-slate-800/80">
+            <span><strong class="text-slate-200">W/S</strong> Throttle/Brake</span>
+            <span><strong class="text-slate-200">A/D</strong> Steer</span>
+            <span><strong class="text-amber-300">SPACE</strong> Use Lucky Box</span>
+            <span><strong class="text-cyan-300">SHIFT</strong> Drift Boost</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- PLAYER 2 CARD -->
+      <section class="glass-panel rounded-2xl p-3 sm:p-4 flex flex-col justify-between border-t-4 border-t-rose-500">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-display font-bold text-xs sm:text-sm tracking-wider uppercase border border-rose-400/30">
+                Player 2 • Bottom / Right
+              </span>
+              <span class="text-xs text-slate-400 hidden sm:inline">Arrows + Enter / Shift Ability</span>
+            </div>
+            <div id="p2SelectedName" class="font-display font-bold text-sm sm:text-base text-rose-300 uppercase tracking-wide"></div>
+          </div>
+
+          <!-- P2 Car Grid -->
+          <div id="p2CarGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3"></div>
+        </div>
+
+        <!-- P2 Stats + Controls Hint -->
+        <div class="bg-slate-900/75 rounded-xl p-3 border border-slate-800">
+          <div id="p2Stats" class="space-y-1.5 text-xs mb-2.5"></div>
+          <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-400 pt-2 border-t border-slate-800/80">
+            <span><strong class="text-slate-200">↑/↓</strong> Throttle/Brake</span>
+            <span><strong class="text-slate-200">←/→</strong> Steer</span>
+            <span><strong class="text-amber-300">ENTER / /</strong> Use Lucky Box</span>
+            <span><strong class="text-rose-300">. (Period)</strong> Drift Boost</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer Launch Bar + Lucky Box Preview -->
+    <footer class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+      <div class="glass-panel rounded-xl px-3.5 py-2 flex items-center gap-2.5 text-xs text-slate-300 w-full sm:w-auto justify-center sm:justify-start lucky-pulse">
+        <span class="text-lg">🎁</span>
+        <span><strong>10 Lucky Box Abilities:</strong> Nitro Surge, Homing Rocket, Shock Mine, EMP Blast, Ghost Phase, Magnet Pull, Oil Slick, Mega Shield, Warp Swap, &amp; Tiny Shrink!</span>
+      </div>
+
+      <button id="startRaceBtn" class="arcade-btn w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-slate-950 font-display font-bold text-lg sm:text-xl tracking-wider uppercase cursor-pointer">
+        Start 1v1 Race →
+      </button>
+    </footer>
+  </div>
+
+  <!-- ACTIVE SPLIT-SCREEN GAME VIEWPORT -->
+  <div id="gameScreen" class="fixed inset-0 z-20 hidden flex-col bg-slate-950">
+    <!-- Top Floating Utility Bar -->
+    <div class="absolute top-2.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full glass-panel shadow-xl">
+      <span id="raceTimer" class="font-display font-bold text-xs sm:text-sm text-amber-300 px-1.5">00:00.0</span>
+      <span class="text-slate-600">|</span>
+      <button id="restartRaceBtn" class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-100 transition cursor-pointer">
+        Restart
+      </button>
+      <button id="backToGarageBtn" class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-cyan-300 transition cursor-pointer">
+        Garage
+      </button>
+    </div>
+
+    <!-- Split Canvas Container (Horizontal on desktop/landscape, Vertical on narrow portrait) -->
+    <div id="splitContainer" class="w-full h-full grid grid-rows-2 md:grid-rows-1 md:grid-cols-2 relative">
+      <!-- Player 1 Viewport -->
+      <div class="relative w-full h-full overflow-hidden border-b-2 md:border-b-0 md:border-r-2 border-amber-400/70">
+        <canvas id="p1Canvas"></canvas>
+
+        <!-- P1 HUD Top-Left -->
+        <div class="absolute top-3 left-3 z-20 pointer-events-none flex flex-col gap-1.5">
+          <div class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
+            <span class="font-display font-bold text-xs sm:text-sm uppercase tracking-wider text-cyan-300">P1</span>
+            <span id="p1PosBadge" class="font-display font-bold text-xs sm:text-sm px-2 py-0.5 rounded bg-amber-400 text-slate-950">1ST</span>
+            <span id="p1LapText" class="font-display font-bold text-xs sm:text-sm text-white">LAP 1/3</span>
+          </div>
+          <div id="p1StatusBadges" class="flex flex-wrap gap-1"></div>
+        </div>
+
+        <!-- P1 Lucky Box Slot Top-Right -->
+        <div class="absolute top-3 right-3 z-20 pointer-events-none flex items-center gap-2 glass-panel rounded-xl px-3 py-1.5">
+          <div id="p1AbilityIcon" class="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-lg">
+            ❓
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">[SPACE] Item</div>
+            <div id="p1AbilityName" class="font-display font-bold text-xs sm:text-sm text-amber-300">Empty</div>
+          </div>
+        </div>
+
+        <!-- P1 Speed & Boost Bottom-Left -->
+        <div class="absolute bottom-3 left-3 z-20 pointer-events-none glass-panel rounded-xl px-3 py-2 min-w-[132px]">
+          <div class="flex items-baseline justify-between gap-2">
+            <span id="p1SpeedVal" class="font-display font-bold text-lg sm:text-xl text-white">0</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">KM/H</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mt-1">
+            <div id="p1BoostBar" class="h-full bg-gradient-to-r from-cyan-400 to-amber-300 w-1/2 transition-all duration-75"></div>
+          </div>
+          <div class="text-[10px] text-cyan-300/90 mt-0.5 font-medium">Drift Boost [SHIFT]</div>
+        </div>
+
+        <!-- P1 Touch Controls (Visible on touch/small screens) -->
+        <div class="md:hidden absolute bottom-3 right-3 z-20 flex items-center gap-1.5">
+          <button data-touch="p1-left" class="touch-btn w-11 h-11 rounded-xl glass-panel flex items-center justify-center text-base font-bold active:bg-cyan-500/40">◀</button>
+          <button data-touch="p1-right" class="touch-btn w-11 h-11 rounded-xl glass-panel flex items-center justify-center text-base font-bold active:bg-cyan-500/40">▶</button>
+          <button data-touch="p1-gas" class="touch-btn w-11 h-11 rounded-xl bg-emerald-500/30 border border-emerald-400/40 flex items-center justify-center text-xs font-bold active:bg-emerald-500/60">GAS</button>
+          <button data-touch="p1-item" class="touch-btn w-12 h-11 rounded-xl bg-amber-500/35 border border-amber-400/50 flex items-center justify-center text-xs font-bold text-amber-200 active:bg-amber-500/60">USE</button>
+        </div>
+      </div>
+
+      <!-- Player 2 Viewport -->
+      <div class="relative w-full h-full overflow-hidden">
+        <canvas id="p2Canvas"></canvas>
+
+        <!-- P2 HUD Top-Left -->
+        <div class="absolute top-3 left-3 z-20 pointer-events-none flex flex-col gap-1.5">
+          <div class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]"></span>
+            <span class="font-display font-bold text-xs sm:text-sm uppercase tracking-wider text-rose-300">P2</span>
+            <span id="p2PosBadge" class="font-display font-bold text-xs sm:text-sm px-2 py-0.5 rounded bg-slate-700 text-white">2ND</span>
+            <span id="p2LapText" class="font-display font-bold text-xs sm:text-sm text-white">LAP 1/3</span>
+          </div>
+          <div id="p2StatusBadges" class="flex flex-wrap gap-1"></div>
+        </div>
+
+        <!-- P2 Lucky Box Slot Top-Right -->
+        <div class="absolute top-3 right-3 z-20 pointer-events-none flex items-center gap-2 glass-panel rounded-xl px-3 py-1.5">
+          <div id="p2AbilityIcon" class="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-lg">
+            ❓
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">[ENTER] Item</div>
+            <div id="p2AbilityName" class="font-display font-bold text-xs sm:text-sm text-amber-300">Empty</div>
+          </div>
+        </div>
+
+        <!-- P2 Speed & Boost Bottom-Left -->
+        <div class="absolute bottom-3 left-3 z-20 pointer-events-none glass-panel rounded-xl px-3 py-2 min-w-[132px]">
+          <div class="flex items-baseline justify-between gap-2">
+            <span id="p2SpeedVal" class="font-display font-bold text-lg sm:text-xl text-white">0</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">KM/H</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mt-1">
+            <div id="p2BoostBar" class="h-full bg-gradient-to-r from-rose-500 to-amber-300 w-1/2 transition-all duration-75"></div>
+          </div>
+          <div class="text-[10px] text-rose-300/90 mt-0.5 font-medium">Drift Boost [.]</div>
+        </div>
+
+        <!-- P2 Touch Controls -->
+        <div class="md:hidden absolute bottom-3 right-3 z-20 flex items-center gap-1.5">
+          <button data-touch="p2-left" class="touch-btn w-11 h-11 rounded-xl glass-panel flex items-center justify-center text-base font-bold active:bg-rose-500/40">◀</button>
+          <button data-touch="p2-right" class="touch-btn w-11 h-11 rounded-xl glass-panel flex items-center justify-center text-base font-bold active:bg-rose-500/40">▶</button>
+          <button data-touch="p2-gas" class="touch-btn w-11 h-11 rounded-xl bg-emerald-500/30 border border-emerald-400/40 flex items-center justify-center text-xs font-bold active:bg-emerald-500/60">GAS</button>
+          <button data-touch="p2-item" class="touch-btn w-12 h-11 rounded-xl bg-amber-500/35 border border-amber-400/50 flex items-center justify-center text-xs font-bold text-amber-200 active:bg-amber-500/60">USE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Countdown Overlay -->
+    <div id="countdownOverlay" class="fixed inset-0 z-30 hidden pointer-events-none flex items-center justify-center bg-slate-950/35">
+      <div id="countdownText" class="font-display font-bold italic text-7xl sm:text-9xl text-amber-300 drop-shadow-[0_8px_30px_rgba(0,0,0,0.85)]">
+        3
+      </div>
+    </div>
+
+    <!-- Toast Event Banner -->
+    <div id="eventToast" class="fixed top-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none hidden px-4 py-1.5 rounded-full glass-panel border border-amber-400/50 text-xs sm:text-sm font-display font-bold tracking-wide text-amber-200 shadow-lg">
+    </div>
+
+    <!-- Victory / Race Finish Modal -->
+    <div id="finishModal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+      <div class="glass-panel rounded-3xl max-w-lg w-full p-6 sm:p-7 border border-amber-400/40 text-center shadow-2xl">
+        <div id="winnerBadge" class="inline-block px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 font-display font-bold text-xs uppercase tracking-widest mb-2">
+          Checkered Flag
+        </div>
+        <h2 id="winnerTitle" class="font-display font-bold italic text-3xl sm:text-4xl text-white uppercase mb-1">
+          Player 1 Wins!
+        </h2>
+        <p id="winnerSubtitle" class="text-sm text-slate-300 mb-5">
+          Dominated the circuit with pure speed and lucky box mastery.
+        </p>
+
+        <div id="raceSummaryStats" class="grid grid-cols-2 gap-3 text-left mb-6"></div>
+
+        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+          <button id="rematchBtn" class="arcade-btn px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-display font-bold text-base uppercase cursor-pointer">
+            Rematch
+          </button>
+          <button id="modalGarageBtn" class="arcade-btn px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-display font-bold text-base uppercase cursor-pointer">
+            Change Cars
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * TURBO CLASH — LOCAL 1V1 SPLIT-SCREEN RACER
+     * Self-contained HTML5 Canvas 2D racing game with:
+     * - 6 distinct selectable cars with unique physics stats & visual styles
+     * - 3 selectable circuits with smooth Catmull-Rom closed spline generation
+     * - Dual independent split-screen viewports (P1 & P2) with smooth camera follow & shake
+     * - 10 Lucky Box abilities (offensive, defensive, mobility, chaos)
+     * - Procedural Web Audio sound effects via Tone.js (with safe fallback)
+     */
+
+    // =========================================================================
+    // 1. CAR ROSTER DEFINITIONS
+    // =========================================================================
+    const CARS = [
+      {
+        id: 'viper',
+        name: 'Viper GT',
+        tag: 'Balanced Striker',
+        primary: '#22d3ee',
+        secondary: '#0284c7',
+        stripe: '#f8fafc',
+        style: 'wedge',
+        topSpeed: 540,
+        accel: 430,
+        handling: 3.15,
+        driftGrip: 0.93,
+        weight: 1.0
+      },
+      {
+        id: 'titan',
+        name: 'Titan XL',
+        tag: 'Heavy Bruiser',
+        primary: '#f97316',
+        secondary: '#9a3412',
+        stripe: '#fde047',
+        style: 'monster',
+        topSpeed: 505,
+        accel: 390,
+        handling: 2.75,
+        driftGrip: 0.91,
+        weight: 1.35
+      },
+      {
+        id: 'phantom',
+        name: 'Phantom R',
+        tag: 'Corner Carver',
+        primary: '#c084fc',
+        secondary: '#6b21a8',
+        stripe: '#f0abfc',
+        style: 'f1',
+        topSpeed: 525,
+        accel: 455,
+        handling: 3.65,
+        driftGrip: 0.95,
+        weight: 0.88
+      },
+      {
+        id: 'volt',
+        name: 'Volt Surge',
+        tag: 'Hyper Sprinter',
+        primary: '#facc15',
+        secondary: '#ca8a04',
+        stripe: '#0f172a',
+        style: 'hyper',
+        topSpeed: 575,
+        accel: 420,
+        handling: 2.95,
+        driftGrip: 0.92,
+        weight: 0.96
+      },
+      {
+        id: 'crimson',
+        name: 'Crimson Drift',
+        tag: 'Slide Master',
+        primary: '#fb7185',
+        secondary: '#be123c',
+        stripe: '#fef08a',
+        style: 'muscle',
+        topSpeed: 535,
+        accel: 445,
+        handling: 3.45,
+        driftGrip: 0.965,
+        weight: 1.05
+      },
+      {
+        id: 'emerald',
+        name: 'Emerald Fox',
+        tag: 'Agile Scout',
+        primary: '#34d399',
+        secondary: '#047857',
+        stripe: '#ecfdf5',
+        style: 'rally',
+        topSpeed: 520,
+        accel: 470,
+        handling: 3.5,
+        driftGrip: 0.94,
+        weight: 0.92
+      }
+    ];
+
+    // =========================================================================
+    // 2. LUCKY BOX ABILITIES (10 DISTINCT POWERUPS)
+    // =========================================================================
+    const ABILITIES = [
+      {
+        id: 'nitro',
+        name: 'Nitro Overdrive',
+        icon: '🔥',
+        color: '#fb923c',
+        desc: 'Massive speed surge & flames!'
+      },
+      {
+        id: 'rocket',
+        name: 'Homing Rocket',
+        icon: '🚀',
+        color: '#f43f5e',
+        desc: 'Seeks your rival & detonates!'
+      },
+      {
+        id: 'shield',
+        name: 'Aegis Shield',
+        icon: '🛡️',
+        color: '#38bdf8',
+        desc: 'Blocks attacks & rams rivals!'
+      },
+      {
+        id: 'mine',
+        name: 'Shock Mine',
+        icon: '💣',
+        color: '#facc15',
+        desc: 'Drops a blast mine behind you!'
+      },
+      {
+        id: 'ghost',
+        name: 'Ghost Phase',
+        icon: '👻',
+        color: '#e879f9',
+        desc: 'Phases through hazards & boosts!'
+      },
+      {
+        id: 'emp',
+        name: 'EMP Pulse',
+        icon: '⚡',
+        color: '#22d3ee',
+        desc: 'Zaps rival & scrambles steering!'
+      },
+      {
+        id: 'magnet',
+        name: 'Graviton Pull',
+        icon: '🧲',
+        color: '#a78bfa',
+        desc: 'Pulls you toward rival & speeds up!'
+      },
+      {
+        id: 'oil',
+        name: 'Oil Slick',
+        icon: '🛢️',
+        color: '#94a3b8',
+        desc: 'Spills slippery oil on the track!'
+      },
+      {
+        id: 'swap',
+        name: 'Quantum Swap',
+        icon: '🌀',
+        color: '#2dd4bf',
+        desc: 'Swaps positions with your rival!'
+      },
+      {
+        id: 'shrink',
+        name: 'Micro Ray',
+        icon: '🔬',
+        color: '#4ade80',
+        desc: 'Shrinks rival & slows top speed!'
+      }
+    ];
+
+    // =========================================================================
+    // 3. CIRCUIT DEFINITIONS
+    // =========================================================================
+    const CIRCUITS = {
+      sunset: {
+        name: 'Sunset Grand Prix',
+        roadWidth: 245,
+        bg: '#14261c',
+        grassAccent: '#1b3526',
+        road: '#272c38',
+        roadEdge: '#f8fafc',
+        kerbA: '#ef4444',
+        kerbB: '#f8fafc',
+        controlPoints: [
+          { x: 0, y: -1150 },
+          { x: 920, y: -1150 },
+          { x: 1680, y: -860 },
+          { x: 1980, y: -220 },
+          { x: 1620, y: 480 },
+          { x: 940, y: 980 },
+          { x: 340, y: 620 },
+          { x: -160, y: 180 },
+          { x: -680, y: 260 },
+          { x: -960, y: 940 },
+          { x: -1680, y: 1080 },
+          { x: -2140, y: 540 },
+          { x: -2020, y: -380 },
+          { x: -1480, y: -1020 },
+          { x: -760, y: -1150 }
+        ]
+      },
+      neon: {
+        name: 'Cyber Grid Loop',
+        roadWidth: 255,
+        bg: '#0b1024',
+        grassAccent: '#131c3d',
+        road: '#1e2438',
+        roadEdge: '#22d3ee',
+        kerbA: '#e879f9',
+        kerbB: '#22d3ee',
+        controlPoints: [
+          { x: 0, y: -1350 },
+          { x: 1180, y: -1350 },
+          { x: 2050, y: -920 },
+          { x: 2240, y: -140 },
+          { x: 1960, y: 740 },
+          { x: 1180, y: 1260 },
+          { x: 460, y: 880 },
+          { x: 140, y: 260 },
+          { x: -340, y: 520 },
+          { x: -560, y: 1240 },
+          { x: -1460, y: 1320 },
+          { x: -2180, y: 820 },
+          { x: -2280, y: -120 },
+          { x: -1760, y: -960 },
+          { x: -920, y: -1350 }
+        ]
+      },
+      canyon: {
+        name: 'Redstone Switchbacks',
+        roadWidth: 240,
+        bg: '#2c1812',
+        grassAccent: '#3d2118',
+        road: '#332d2b',
+        roadEdge: '#fde68a',
+        kerbA: '#f97316',
+        kerbB: '#fef3c7',
+        controlPoints: [
+          { x: 0, y: -1220 },
+          { x: 1040, y: -1220 },
+          { x: 1840, y: -760 },
+          { x: 1920, y: -40 },
+          { x: 1120, y: 240 },
+          { x: 1860, y: 680 },
+          { x: 1580, y: 1340 },
+          { x: 740, y: 1420 },
+          { x: 60, y: 920 },
+          { x: -560, y: 1280 },
+          { x: -1480, y: 1240 },
+          { x: -2120, y: 680 },
+          { x: -1940, y: -240 },
+          { x: -1360, y: -980 },
+          { x: -680, y: -1220 }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 4. SOUND MANAGER (TONE.JS PROCEDURAL SYNTH)
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.enabled = true;
+        this.initialized = false;
+        this.synth = null;
+        this.noise = null;
+      }
+
+      async init() {
+        if (this.initialized || typeof Tone === 'undefined') return;
+        try {
+          await Tone.start();
+          this.synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'sawtooth' },
+            envelope: { attack: 0.01, decay: 0.12, sustain: 0.05, release: 0.15 }
+          }).toDestination();
+          this.synth.volume.value = -14;
+
+          this.noise = new Tone.NoiseSynth({
+            noise: { type: 'white' },
+            envelope: { attack: 0.01, decay: 0.18, sustain: 0 }
+          }).toDestination();
+          this.noise.volume.value = -16;
+
+          this.initialized = true;
+        } catch (err) {
+          // Audio context blocked or unavailable
+        }
+      }
+
+      playTone(notes, duration = '16n') {
+        if (!this.enabled || !this.initialized || !this.synth) return;
+        try {
+          this.synth.triggerAttackRelease(notes, duration);
+        } catch (err) {}
+      }
+
+      playExplosion() {
+        if (!this.enabled || !this.initialized || !this.noise) return;
+        try {
+          this.noise.triggerAttackRelease('8n');
+          this.synth.triggerAttackRelease(['C2', 'G1'], '8n');
+        } catch (err) {}
+      }
+
+      playPickup() {
+        this.playTone(['C5', 'E5', 'G5', 'C6'], '32n');
+      }
+
+      playAbility() {
+        this.playTone(['A4', 'E5', 'A5'], '16n');
+      }
+
+      playLap() {
+        this.playTone(['G4', 'C5', 'E5', 'G5'], '16n');
+      }
+
+      playCountdown(go = false) {
+        this.playTone(go ? ['C5', 'G5', 'C6'] : ['A4'], go ? '8n' : '16n');
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // =========================================================================
+    // 5. APPLICATION STATE & DOM REFERENCES
+    // =========================================================================
+    const state = {
+      p1CarId: 'viper',
+      p2CarId: 'titan',
+      circuitKey: 'sunset',
+      totalLaps: 3,
+      phase: 'lobby', // 'lobby' | 'countdown' | 'racing' | 'finished'
+      countdownTimer: 0,
+      lastCountdownInt: 4,
+      raceTime: 0,
+      track: null,
+      luckyBoxes: [],
+      projectiles: [],
+      mines: [],
+      oilSpills: [],
+      particles: [],
+      cars: { p1: null, p2: null },
+      cameras: {
+        p1: { x: 0, y: -620, shake: 0, zoom: 0.85 },
+        p2: { x: 0, y: -620, shake: 0, zoom: 0.85 }
+      },
+      keys: new Set(),
+      touch: new Set(),
+      toastTimeout: null,
+      lastFrameTime: 0
+    };
+
+    const dom = {
+      lobbyScreen: document.getElementById('lobbyScreen'),
+      gameScreen: document.getElementById('gameScreen'),
+      p1CarGrid: document.getElementById('p1CarGrid'),
+      p2CarGrid: document.getElementById('p2CarGrid'),
+      p1SelectedName: document.getElementById('p1SelectedName'),
+      p2SelectedName: document.getElementById('p2SelectedName'),
+      p1Stats: document.getElementById('p1Stats'),
+      p2Stats: document.getElementById('p2Stats'),
+      circuitSelect: document.getElementById('circuitSelect'),
+      lapsSelect: document.getElementById('lapsSelect'),
+      soundToggleBtn: document.getElementById('soundToggleBtn'),
+      soundIcon: document.getElementById('soundIcon'),
+      soundLabel: document.getElementById('soundLabel'),
+      startRaceBtn: document.getElementById('startRaceBtn'),
+      restartRaceBtn: document.getElementById('restartRaceBtn'),
+      backToGarageBtn: document.getElementById('backToGarageBtn'),
+      rematchBtn: document.getElementById('rematchBtn'),
+      modalGarageBtn: document.getElementById('modalGarageBtn'),
+      p1Canvas: document.getElementById('p1Canvas'),
+      p2Canvas: document.getElementById('p2Canvas'),
+      raceTimer: document.getElementById('raceTimer'),
+      countdownOverlay: document.getElementById('countdownOverlay'),
+      countdownText: document.getElementById('countdownText'),
+      eventToast: document.getElementById('eventToast'),
+      finishModal: document.getElementById('finishModal'),
+      winnerBadge: document.getElementById('winnerBadge'),
+      winnerTitle: document.getElementById('winnerTitle'),
+      winnerSubtitle: document.getElementById('winnerSubtitle'),
+      raceSummaryStats: document.getElementById('raceSummaryStats'),
+      // P1 HUD
+      p1PosBadge: document.getElementById('p1PosBadge'),
+      p1LapText: document.getElementById('p1LapText'),
+      p1StatusBadges: document.getElementById('p1StatusBadges'),
+      p1AbilityIcon: document.getElementById('p1AbilityIcon'),
+      p1AbilityName: document.getElementById('p1AbilityName'),
+      p1SpeedVal: document.getElementById('p1SpeedVal'),
+      p1BoostBar: document.getElementById('p1BoostBar'),
+      // P2 HUD
+      p2PosBadge: document.getElementById('p2PosBadge'),
+      p2LapText: document.getElementById('p2LapText'),
+      p2StatusBadges: document.getElementById('p2StatusBadges'),
+      p2AbilityIcon: document.getElementById('p2AbilityIcon'),
+      p2AbilityName: document.getElementById('p2AbilityName'),
+      p2SpeedVal: document.getElementById('p2SpeedVal'),
+      p2BoostBar: document.getElementById('p2BoostBar')
+    };
+
+    const ctx1 = dom.p1Canvas.getContext('2d');
+    const ctx2 = dom.p2Canvas.getContext('2d');
+
+    // =========================================================================
+    // 6. LOBBY & CAR SELECTION UI
+    // =========================================================================
+    function createCarSvg(car) {
+      return `
+        <svg viewBox="0 0 80 44" class="w-14 h-8 mx-auto drop-shadow">
+          <rect x="10" y="6" width="14" height="6" rx="2" fill="#1e293b"/>
+          <rect x="10" y="32" width="14" height="6" rx="2" fill="#1e293b"/>
+          <rect x="52" y="5" width="15" height="6" rx="2" fill="#1e293b"/>
+          <rect x="52" y="33" width="15" height="6" rx="2" fill="#1e293b"/>
+          <rect x="8" y="11" width="62" height="22" rx="8" fill="${car.primary}"/>
+          <rect x="12" y="19" width="54" height="6" rx="2" fill="${car.stripe}" opacity="0.85"/>
+          <rect x="30" y="14" width="20" height="16" rx="4" fill="${car.secondary}"/>
+          <rect x="34" y="16" width="11" height="12" rx="2" fill="#0f172a" opacity="0.75"/>
+          <rect x="4" y="10" width="6" height="24" rx="2" fill="${car.secondary}"/>
+        </svg>
+      `;
+    }
+
+    function renderStatBars(container, car, accentClass) {
+      const speedPct = Math.round(((car.topSpeed - 490) / 95) * 100);
+      const accelPct = Math.round(((car.accel - 375) / 110) * 100);
+      const handlePct = Math.round(((car.handling - 2.6) / 1.15) * 100);
+
+      const rows = [
+        { label: 'Top Speed', val: Math.max(25, Math.min(100, speedPct)) },
+        { label: 'Acceleration', val: Math.max(25, Math.min(100, accelPct)) },
+        { label: 'Handling', val: Math.max(25, Math.min(100, handlePct)) }
+      ];
+
+      container.innerHTML = rows.map(r => `
+        <div class="flex items-center gap-2">
+          <span class="w-24 text-slate-400 font-medium">${r.label}</span>
+          <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div class="h-full ${accentClass} rounded-full transition-all duration-200" style="width:${r.val}%"></div>
+          </div>
+          <span class="w-8 text-right font-display font-bold text-slate-200">${r.val}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderLobby() {
+      const p1Car = CARS.find(c => c.id === state.p1CarId) || CARS[0];
+      const p2Car = CARS.find(c => c.id === state.p2CarId) || CARS[1];
+
+      dom.p1SelectedName.textContent = `${p1Car.name} — ${p1Car.tag}`;
+      dom.p2SelectedName.textContent = `${p2Car.name} — ${p2Car.tag}`;
+
+      renderStatBars(dom.p1Stats, p1Car, 'bg-gradient-to-r from-cyan-400 to-blue-500');
+      renderStatBars(dom.p2Stats, p2Car, 'bg-gradient-to-r from-rose-500 to-amber-400');
+
+      const buildGrid = (targetGrid, selectedId, playerKey, ringColor) => {
+        targetGrid.innerHTML = CARS.map(car => {
+          const active = car.id === selectedId;
+          return `
+            <button
+              type="button"
+              data-player="${playerKey}"
+              data-car="${car.id}"
+              class="car-select-btn rounded-xl p-2 text-center transition cursor-pointer border ${
+                active
+                  ? `bg-slate-800/95 ${ringColor} scale-[1.02] shadow-lg`
+                  : 'bg-slate-900/60 border-slate-800 hover:border-slate-600 hover:bg-slate-800/50'
+              }"
+            >
+              ${createCarSvg(car)}
+              <div class="font-display font-bold text-xs text-white mt-1 truncate">${car.name}</div>
+              <div class="text-[10px] text-slate-400 truncate">${car.tag}</div>
+            </button>
+          `;
+        }).join('');
+      };
+
+      buildGrid(dom.p1CarGrid, state.p1CarId, 'p1', 'border-cyan-400 ring-2 ring-cyan-400/30');
+      buildGrid(dom.p2CarGrid, state.p2CarId, 'p2', 'border-rose-500 ring-2 ring-rose-500/30');
+
+      document.querySelectorAll('.car-select-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sound.init();
+          sound.playTone(['C5', 'E5'], '32n');
+          const p = btn.dataset.player;
+          const cid = btn.dataset.car;
+          if (p === 'p1') state.p1CarId = cid;
+          if (p === 'p2') state.p2CarId = cid;
+          renderLobby();
+        });
+      });
+    }
+
+    // =========================================================================
+    // 7. SPLINE TRACK BUILDER & GEOMETRY QUERIES
+    // =========================================================================
+    function catmullRom(p0, p1, p2, p3, t) {
+      const t2 = t * t;
+      const t3 = t2 * t;
+      return {
+        x: 0.5 * (
+          (2 * p1.x) +
+          (-p0.x + p2.x) * t +
+          (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+          (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3
+        ),
+        y: 0.5 * (
+          (2 * p1.y) +
+          (-p0.y + p2.y) * t +
+          (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
+          (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3
+        )
+      };
+    }
+
+    function buildCircuitTrack(circuitKey) {
+      const cfg = CIRCUITS[circuitKey] || CIRCUITS.sunset;
+      const pts = cfg.controlPoints;
+      const n = pts.length;
+      const samples = [];
+      const stepsPerSegment = 28;
+
+      for (let i = 0; i < n; i++) {
+        const p0 = pts[(i - 1 + n) % n];
+        const p1 = pts[i];
+        const p2 = pts[(i + 1) % n];
+        const p3 = pts[(i + 2) % n];
+
+        for (let s = 0; s < stepsPerSegment; s++) {
+          const t = s / stepsPerSegment;
+          samples.push(catmullRom(p0, p1, p2, p3, t));
+        }
+      }
+
+      // Compute cumulative arc length and tangents
+      let totalLength = 0;
+      const nodes = [];
+      for (let i = 0; i < samples.length; i++) {
+        const curr = samples[i];
+        const next = samples[(i + 1) % samples.length];
+        const segLen = Math.hypot(next.x - curr.x, next.y - curr.y);
+        const angle = Math.atan2(next.y - curr.y, next.x - curr.x);
+        nodes.push({
+          x: curr.x,
+          y: curr.y,
+          angle,
+          s: totalLength,
+          index: i
+        });
+        totalLength += segLen;
+      }
+
+      // Precompute bounding box for fast grass/grid rendering
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const nd of nodes) {
+        if (nd.x < minX) minX = nd.x;
+        if (nd.y < minY) minY = nd.y;
+        if (nd.x > maxX) maxX = nd.x;
+        if (nd.y > maxY) maxY = nd.y;
+      }
+
+      return {
+        key: circuitKey,
+        cfg,
+        nodes,
+        totalLength,
+        roadWidth: cfg.roadWidth,
+        bounds: {
+          minX: minX - 1100,
+          minY: minY - 1100,
+          maxX: maxX + 1100,
+          maxY: maxY + 1100
+        }
+      };
+    }
+
+    function getTrackProgressAt(track, x, y) {
+      let bestDistSq = Infinity;
+      let bestIdx = 0;
+      const nodes = track.nodes;
+
+      for (let i = 0; i < nodes.length; i++) {
+        const dx = x - nodes[i].x;
+        const dy = y - nodes[i].y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestIdx = i;
+        }
+      }
+
+      const nd = nodes[bestIdx];
+      return {
+        index: bestIdx,
+        progress: bestIdx / nodes.length, // 0..1 around loop
+        dist: Math.sqrt(bestDistSq),
+        node: nd
+      };
+    }
+
+    function spawnLuckyBoxes(track) {
+      const boxes = [];
+      const count = 24;
+      const nodes = track.nodes;
+
+      for (let i = 1; i <= count; i++) {
+        const frac = i / (count + 1);
+        const idx = Math.floor(frac * nodes.length) % nodes.length;
+        const nd = nodes[idx];
+        const nx = -Math.sin(nd.angle);
+        const ny = Math.cos(nd.angle);
+        const lateralOffset = ((i % 3) - 1) * (track.roadWidth * 0.25);
+
+        boxes.push({
+          id: i,
+          x: nd.x + nx * lateralOffset,
+          y: nd.y + ny * lateralOffset,
+          radius: 22,
+          active: true,
+          respawnTimer: 0,
+          spin: i * 0.7
+        });
+      }
+      return boxes;
+    }
+
+    // =========================================================================
+    // 8. CAR ENTITY & RACE INITIALIZATION
+    // =========================================================================
+    function createRacer(playerKey, carDef, track, startSlot) {
+      const startNode = track.nodes[0];
+      const nx = -Math.sin(startNode.angle);
+      const ny = Math.cos(startNode.angle);
+      const backX = -Math.cos(startNode.angle);
+      const backY = -Math.sin(startNode.angle);
+
+      const lateral = startSlot === 0 ? -track.roadWidth * 0.2 : track.roadWidth * 0.2;
+      const backDist = startSlot === 0 ? 34 : 78;
+
+      return {
+        playerKey,
+        carDef,
+        x: startNode.x + nx * lateral + backX * backDist,
+        y: startNode.y + ny * lateral + backY * backDist,
+        vx: 0,
+        vy: 0,
+        angle: startNode.angle,
+        speed: 0,
+        driftBoostCharge: 0.45,
+        drifting: false,
+        heldAbility: null,
+        // Active timed effects
+        nitroTimer: 0,
+        shieldTimer: 0,
+        ghostTimer: 0,
+        empTimer: 0,
+        shrinkTimer: 0,
+        magnetTimer: 0,
+        oilSpinTimer: 0,
+        // Lap & progression
+        lap: 1,
+        progress: 0,
+        lastProgress: 0,
+        checkpointReached: false,
+        finished: false,
+        finishTime: null,
+        boxesCollected: 0,
+        abilitiesUsed: 0
+      };
+    }
+
+    function startNewRace() {
+      sound.init();
+      state.circuitKey = dom.circuitSelect.value;
+      state.totalLaps = parseInt(dom.lapsSelect.value, 10) || 3;
+      state.track = buildCircuitTrack(state.circuitKey);
+      state.luckyBoxes = spawnLuckyBoxes(state.track);
+      state.projectiles = [];
+      state.mines = [];
+      state.oilSpills = [];
+      state.particles = [];
+      state.raceTime = 0;
+      state.phase = 'countdown';
+      state.countdownTimer = 3.2;
+      state.lastCountdownInt = 4;
+
+      const p1Def = CARS.find(c => c.id === state.p1CarId) || CARS[0];
+      const p2Def = CARS.find(c => c.id === state.p2CarId) || CARS[1];
+
+      state.cars.p1 = createRacer('p1', p1Def, state.track, 0);
+      state.cars.p2 = createRacer('p2', p2Def, state.track, 1);
+
+      state.cameras.p1 = { x: state.cars.p1.x, y: state.cars.p1.y, shake: 0, zoom: 0.78 };
+      state.cameras.p2 = { x: state.cars.p2.x, y: state.cars.p2.y, shake: 0, zoom: 0.78 };
+
+      dom.finishModal.classList.add('hidden');
+      dom.finishModal.classList.remove('flex');
+      dom.lobbyScreen.classList.add('hidden');
+      dom.gameScreen.classList.remove('hidden');
+      dom.gameScreen.classList.add('flex');
+      dom.countdownOverlay.classList.remove('hidden');
+
+      resizeCanvases();
+      updateAbilityHud('p1', null);
+      updateAbilityHud('p2', null);
+      showToast(`${state.track.cfg.name} — ${state.totalLaps} Laps!`, 2200);
+    }
+
+    function returnToGarage() {
+      state.phase = 'lobby';
+      dom.finishModal.classList.add('hidden');
+      dom.finishModal.classList.remove('flex');
+      dom.gameScreen.classList.add('hidden');
+      dom.gameScreen.classList.remove('flex');
+      dom.countdownOverlay.classList.add('hidden');
+      dom.lobbyScreen.classList.remove('hidden');
+      renderLobby();
+    }
+
+    function showToast(msg, duration = 1800) {
+      dom.eventToast.textContent = msg;
+      dom.eventToast.classList.remove('hidden');
+      clearTimeout(state.toastTimeout);
+      state.toastTimeout = setTimeout(() => {
+        dom.eventToast.classList.add('hidden');
+      }, duration);
+    }
+
+    // =========================================================================
+    // 9. LUCKY BOX ABILITY EXECUTION
+    // =========================================================================
+    function spawnParticles(x, y, color, count = 14, speedScale = 1) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = (50 + Math.random() * 220) * speedScale;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          life: 0.35 + Math.random() * 0.45,
+          maxLife: 0.8,
+          size: 3 + Math.random() * 5,
+          color
+        });
+      }
+    }
+
+    function grantLuckyBox(racer) {
+      const chosen = ABILITIES[Math.floor(Math.random() * ABILITIES.length)];
+      racer.heldAbility = chosen;
+      racer.boxesCollected += 1;
+      sound.playPickup();
+      spawnParticles(racer.x, racer.y, chosen.color, 16, 0.9);
+      updateAbilityHud(racer.playerKey, chosen);
+
+      const pLabel = racer.playerKey === 'p1' ? 'P1' : 'P2';
+      showToast(`${pLabel} got ${chosen.icon} ${chosen.name}!`, 1400);
+    }
+
+    function useAbility(racer, rival) {
+      if (!racer.heldAbility || state.phase !== 'racing' || racer.finished) return;
+      const ab = racer.heldAbility;
+      racer.heldAbility = null;
+      racer.abilitiesUsed += 1;
+      updateAbilityHud(racer.playerKey, null);
+      sound.playAbility();
+
+      const pLabel = racer.playerKey === 'p1' ? 'P1' : 'P2';
+
+      switch (ab.id) {
+        case 'nitro':
+          racer.nitroTimer = 2.1;
+          racer.speed = Math.max(racer.speed, racer.carDef.topSpeed * 1.15);
+          spawnParticles(racer.x, racer.y, '#fb923c', 22, 1.3);
+          state.cameras[racer.playerKey].shake = 7;
+          showToast(`${pLabel} ignited 🔥 Nitro Overdrive!`);
+          break;
+
+        case 'rocket': {
+          const noseX = racer.x + Math.cos(racer.angle) * 32;
+          const noseY = racer.y + Math.sin(racer.angle) * 32;
+          state.projectiles.push({
+            owner: racer.playerKey,
+            target: rival.playerKey,
+            x: noseX,
+            y: noseY,
+            vx: Math.cos(racer.angle) * 620,
+            vy: Math.sin(racer.angle) * 620,
+            angle: racer.angle,
+            life: 4.0
+          });
+          spawnParticles(noseX, noseY, '#f43f5e', 12, 1.1);
+          showToast(`${pLabel} fired a 🚀 Homing Rocket!`);
+          break;
+        }
+
+        case 'shield':
+          racer.shieldTimer = 6.5;
+          spawnParticles(racer.x, racer.y, '#38bdf8', 18, 1.0);
+          showToast(`${pLabel} raised 🛡️ Aegis Shield!`);
+          break;
+
+        case 'mine': {
+          const tailX = racer.x - Math.cos(racer.angle) * 36;
+          const tailY = racer.y - Math.sin(racer.angle) * 36;
+          state.mines.push({
+            owner: racer.playerKey,
+            x: tailX,
+            y: tailY,
+            radius: 15,
+            armTimer: 0.25,
+            life: 16
+          });
+          showToast(`${pLabel} dropped a 💣 Shock Mine!`);
+          break;
+        }
+
+        case 'ghost':
+          racer.ghostTimer = 4.2;
+          racer.nitroTimer = Math.max(racer.nitroTimer, 1.2);
+          spawnParticles(racer.x, racer.y, '#e879f9', 20, 1.0);
+          showToast(`${pLabel} entered 👻 Ghost Phase!`);
+          break;
+
+        case 'emp':
+          if (rival.shieldTimer > 0) {
+            rival.shieldTimer = 0;
+            showToast(`${pLabel}'s ⚡ EMP broke ${rival.playerKey.toUpperCase()}'s Shield!`);
+          } else {
+            rival.empTimer = 2.6;
+            rival.speed *= 0.52;
+            state.cameras[rival.playerKey].shake = 12;
+            showToast(`${pLabel} zapped rival with ⚡ EMP Pulse!`);
+          }
+          spawnParticles(rival.x, rival.y, '#22d3ee', 26, 1.4);
+          break;
+
+        case 'magnet': {
+          const dx = rival.x - racer.x;
+          const dy = rival.y - racer.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          racer.vx += (dx / dist) * 380;
+          racer.vy += (dy / dist) * 380;
+          racer.nitroTimer = Math.max(racer.nitroTimer, 1.4);
+          spawnParticles(racer.x, racer.y, '#a78bfa', 18, 1.2);
+          showToast(`${pLabel} triggered 🧲 Graviton Pull!`);
+          break;
+        }
+
+        case 'oil': {
+          const tailX = racer.x - Math.cos(racer.angle) * 42;
+          const tailY = racer.y - Math.sin(racer.angle) * 42;
+          state.oilSpills.push({
+            owner: racer.playerKey,
+            x: tailX,
+            y: tailY,
+            radius: 42,
+            life: 14
+          });
+          showToast(`${pLabel} spilled an 🛢️ Oil Slick!`);
+          break;
+        }
+
+        case 'swap': {
+          const tmpX = racer.x, tmpY = racer.y, tmpAngle = racer.angle;
+          const tmpLap = racer.lap, tmpProg = racer.progress, tmpCp = racer.checkpointReached;
+          racer.x = rival.x; racer.y = rival.y; racer.angle = rival.angle;
+          racer.lap = rival.lap; racer.progress = rival.progress; racer.checkpointReached = rival.checkpointReached;
+          rival.x = tmpX; rival.y = tmpY; rival.angle = tmpAngle;
+          rival.lap = tmpLap; rival.progress = tmpProg; rival.checkpointReached = tmpCp;
+
+          spawnParticles(racer.x, racer.y, '#2dd4bf', 24, 1.4);
+          spawnParticles(rival.x, rival.y, '#2dd4bf', 24, 1.4);
+          state.cameras.p1.shake = 9;
+          state.cameras.p2.shake = 9;
+          showToast(`🌀 Quantum Swap! Positions flipped!`);
+          break;
+        }
+
+        case 'shrink':
+          rival.shrinkTimer = 5.5;
+          spawnParticles(rival.x, rival.y, '#4ade80', 22, 1.1);
+          showToast(`${pLabel} shrank rival with 🔬 Micro Ray!`);
+          break;
+      }
+    }
+
+    function hitRacerWithHazard(target, attackerKey, label) {
+      if (target.ghostTimer > 0) return false;
+      if (target.shieldTimer > 0) {
+        target.shieldTimer = Math.max(0, target.shieldTimer - 2.5);
+        spawnParticles(target.x, target.y, '#38bdf8', 16, 1.0);
+        showToast(`🛡️ Shield absorbed ${label}!`);
+        return true;
+      }
+      target.speed *= 0.45;
+      target.vx *= 0.4;
+      target.vy *= 0.4;
+      target.empTimer = Math.max(target.empTimer, 1.3);
+      state.cameras[target.playerKey].shake = 13;
+      sound.playExplosion();
+      spawnParticles(target.x, target.y, '#ef4444', 26, 1.5);
+      showToast(`💥 ${target.playerKey.toUpperCase()} hit by ${label}!`);
+      return true;
+    }
+
+    // =========================================================================
+    // 10. PHYSICS, COLLISIONS & RACE LOGIC
+    // =========================================================================
+    function getInputs(playerKey) {
+      const k = state.keys;
+      const t = state.touch;
+
+      if (playerKey === 'p1') {
+        return {
+          throttle: (k.has('KeyW') || t.has('p1-gas') ? 1 : 0) - (k.has('KeyS') ? 0.65 : 0),
+          steer: (k.has('KeyD') || t.has('p1-right') ? 1 : 0) - (k.has('KeyA') || t.has('p1-left') ? 1 : 0),
+          drift: k.has('ShiftLeft'),
+          useItem: k.has('Space') || t.has('p1-item')
+        };
+      } else {
+        return {
+          throttle: (k.has('ArrowUp') || t.has('p2-gas') ? 1 : 0) - (k.has('ArrowDown') ? 0.65 : 0),
+          steer: (k.has('ArrowRight') || t.has('p2-right') ? 1 : 0) - (k.has('ArrowLeft') || t.has('p2-left') ? 1 : 0),
+          drift: k.has('Period'),
+          useItem: k.has('Enter') || k.has('Slash') || t.has('p2-item')
+        };
+      }
+    }
+
+    function updateRacer(racer, rival, dt) {
+      const inp = getInputs(racer.playerKey);
+
+      // Handle item trigger (edge-like consumption for touch/hold)
+      if (inp.useItem && racer.heldAbility) {
+        useAbility(racer, rival);
+      }
+
+      // Tick status timers
+      racer.nitroTimer = Math.max(0, racer.nitroTimer - dt);
+      racer.shieldTimer = Math.max(0, racer.shieldTimer - dt);
+      racer.ghostTimer = Math.max(0, racer.ghostTimer - dt);
+      racer.empTimer = Math.max(0, racer.empTimer - dt);
+      racer.shrinkTimer = Math.max(0, racer.shrinkTimer - dt);
+      racer.magnetTimer = Math.max(0, racer.magnetTimer - dt);
+      racer.oilSpinTimer = Math.max(0, racer.oilSpinTimer - dt);
+
+      const def = racer.carDef;
+      let maxSpd = def.topSpeed;
+      let accel = def.accel;
+
+      if (racer.nitroTimer > 0) {
+        maxSpd *= 1.32;
+        accel *= 1.45;
+      }
+      if (racer.shrinkTimer > 0) {
+        maxSpd *= 0.78;
+      }
+      if (racer.empTimer > 0) {
+        maxSpd *= 0.65;
+        accel *= 0.65;
+      }
+
+      // Check road vs off-road surface
+      const trackInfo = getTrackProgressAt(state.track, racer.x, racer.y);
+      const halfRoad = state.track.roadWidth * 0.52;
+      const offRoad = trackInfo.dist > halfRoad;
+      if (offRoad && racer.ghostTimer <= 0 && racer.nitroTimer <= 0) {
+        maxSpd *= 0.74;
+        accel *= 0.78;
+      }
+
+      // Drifting & drift boost charge
+      racer.drifting = inp.drift && Math.abs(racer.speed) > 160 && Math.abs(inp.steer) > 0;
+      if (racer.drifting) {
+        racer.driftBoostCharge = Math.min(1, racer.driftBoostCharge + dt * 0.42);
+        if (Math.random() < 0.55) {
+          spawnParticles(
+            racer.x - Math.cos(racer.angle) * 20,
+            racer.y - Math.sin(racer.angle) * 20,
+            racer.driftBoostCharge > 0.75 ? '#38bdf8' : '#cbd5e1',
+            1,
+            0.35
+          );
+        }
+      } else if (!inp.drift && racer.driftBoostCharge >= 0.75 && Math.abs(racer.speed) > 150) {
+        // Release charged mini-turbo!
+        racer.nitroTimer = Math.max(racer.nitroTimer, 0.85);
+        racer.driftBoostCharge = 0;
+        sound.playTone(['E5', 'B5'], '32n');
+      } else {
+        racer.driftBoostCharge = Math.max(0, racer.driftBoostCharge - dt * 0.15);
+      }
+
+      // Steering
+      const steerDir = racer.empTimer > 0 ? -inp.steer : inp.steer;
+      const reverseSign = racer.speed < -10 ? -1 : 1;
+      const speedFactor = Math.min(1, Math.hypot(racer.vx, racer.vy) / 140);
+      const turnRate = def.handling * (racer.drifting ? 1.24 : 1.0) * (racer.oilSpinTimer > 0 ? 2.4 : 1.0);
+
+      if (racer.oilSpinTimer > 0) {
+        racer.angle += 7.5 * dt;
+      } else if (Math.abs(steerDir) > 0 && speedFactor > 0.05) {
+        racer.angle += steerDir * turnRate * speedFactor * reverseSign * dt;
+      }
+
+      // Forward & lateral velocity decomposition
+      const fwdX = Math.cos(racer.angle);
+      const fwdY = Math.sin(racer.angle);
+      const rightX = -fwdY;
+      const rightY = fwdX;
+
+      let fwdSpd = racer.vx * fwdX + racer.vy * fwdY;
+      let latSpd = racer.vx * rightX + racer.vy * rightY;
+
+      fwdSpd += inp.throttle * accel * dt;
+      if (inp.throttle === 0) {
+        fwdSpd *= Math.pow(0.32, dt);
+      }
+      fwdSpd = Math.max(-maxSpd * 0.42, Math.min(maxSpd, fwdSpd));
+
+      const gripFactor = racer.drifting ? def.driftGrip : 0.02;
+      latSpd *= Math.pow(gripFactor, dt * 10);
+
+      racer.vx = fwdX * fwdSpd + rightX * latSpd;
+      racer.vy = fwdY * fwdSpd + rightY * latSpd;
+      racer.speed = Math.hypot(racer.vx, racer.vy);
+
+      racer.x += racer.vx * dt;
+      racer.y += racer.vy * dt;
+
+      // Soft outer boundary clamp
+      const b = state.track.bounds;
+      racer.x = Math.max(b.minX + 120, Math.min(b.maxX - 120, racer.x));
+      racer.y = Math.max(b.minY + 120, Math.min(b.maxY - 120, racer.y));
+
+      // Nitro exhaust trail
+      if (racer.nitroTimer > 0 && Math.random() < 0.75) {
+        spawnParticles(
+          racer.x - fwdX * 26 + (Math.random() - 0.5) * 10,
+          racer.y - fwdY * 26 + (Math.random() - 0.5) * 10,
+          Math.random() < 0.5 ? '#fb923c' : '#fde047',
+          2,
+          0.5
+        );
+      }
+
+      // Lucky box pickups
+      const pickupRadius = (racer.shrinkTimer > 0 ? 18 : 26) + 22;
+      for (const box of state.luckyBoxes) {
+        if (!box.active) continue;
+        if (Math.hypot(racer.x - box.x, racer.y - box.y) < pickupRadius) {
+          box.active = false;
+          box.respawnTimer = 6.5;
+          grantLuckyBox(racer);
+        }
+      }
+
+      // Oil spill check
+      if (racer.ghostTimer <= 0) {
+        for (let i = state.oilSpills.length - 1; i >= 0; i--) {
+          const oil = state.oilSpills[i];
+          if (oil.owner !== racer.playerKey && Math.hypot(racer.x - oil.x, racer.y - oil.y) < oil.radius + 16) {
+            racer.oilSpinTimer = 1.1;
+            racer.speed *= 0.72;
+            state.oilSpills.splice(i, 1);
+            showToast(`🛢️ ${racer.playerKey.toUpperCase()} hit an oil slick!`);
+          }
+        }
+      }
+
+      // Mine check
+      for (let i = state.mines.length - 1; i >= 0; i--) {
+        const mine = state.mines[i];
+        if (mine.armTimer > 0) continue;
+        if (mine.owner !== racer.playerKey && Math.hypot(racer.x - mine.x, racer.y - mine.y) < mine.radius + 20) {
+          state.mines.splice(i, 1);
+          hitRacerWithHazard(racer, mine.owner, 'Shock Mine');
+        }
+      }
+
+      // Lap & checkpoint tracking
+      const prog = trackInfo.progress;
+      if (prog > 0.42 && prog < 0.68) {
+        racer.checkpointReached = true;
+      }
+      if (racer.lastProgress > 0.85 && prog < 0.15 && racer.checkpointReached) {
+        racer.checkpointReached = false;
+        racer.lap += 1;
+        sound.playLap();
+
+        if (racer.lap > state.totalLaps && !racer.finished) {
+          racer.finished = true;
+          racer.finishTime = state.raceTime;
+          finishRace(racer.playerKey);
+        } else if (!racer.finished) {
+          const pLabel = racer.playerKey === 'p1' ? 'P1' : 'P2';
+          showToast(`${pLabel} — Lap ${racer.lap}/${state.totalLaps}!`);
+        }
+      }
+      racer.lastProgress = prog;
+      racer.progress = prog;
+    }
+
+    function resolveCarToCarCollision(c1, c2, dt) {
+      if (c1.ghostTimer > 0 || c2.ghostTimer > 0) return;
+      const dx = c2.x - c1.x;
+      const dy = c2.y - c1.y;
+      const dist = Math.hypot(dx, dy);
+      const r1 = c1.shrinkTimer > 0 ? 18 : 26;
+      const r2 = c2.shrinkTimer > 0 ? 18 : 26;
+      const minDist = r1 + r2;
+
+      if (dist > 0 && dist < minDist) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const overlap = minDist - dist;
+
+        const w1 = c1.carDef.weight;
+        const w2 = c2.carDef.weight;
+        const totalW = w1 + w2;
+
+        c1.x -= nx * overlap * (w2 / totalW);
+        c1.y -= ny * overlap * (w2 / totalW);
+        c2.x += nx * overlap * (w1 / totalW);
+        c2.y += ny * overlap * (w1 / totalW);
+
+        // Shield bump knockback!
+        if (c1.shieldTimer > 0 && c2.shieldTimer <= 0) {
+          c2.vx += nx * 360;
+          c2.vy += ny * 360;
+          state.cameras.p2.shake = 9;
+          spawnParticles(c2.x, c2.y, '#38bdf8', 14, 1.1);
+        } else if (c2.shieldTimer > 0 && c1.shieldTimer <= 0) {
+          c1.vx -= nx * 360;
+          c1.vy -= ny * 360;
+          state.cameras.p1.shake = 9;
+          spawnParticles(c1.x, c1.y, '#38bdf8', 14, 1.1);
+        } else {
+          const impulse = 190 * dt * 60;
+          c1.vx -= nx * impulse * (w2 / totalW);
+          c1.vy -= ny * impulse * (w2 / totalW);
+          c2.vx += nx * impulse * (w1 / totalW);
+          c2.vy += ny * impulse * (w1 / totalW);
+        }
+      }
+    }
+
+    function updateWorld(dt) {
+      // Respawn lucky boxes
+      for (const box of state.luckyBoxes) {
+        box.spin += dt * 2.4;
+        if (!box.active) {
+          box.respawnTimer -= dt;
+          if (box.respawnTimer <= 0) {
+            box.active = true;
+          }
+        }
+      }
+
+      // Mines & oil decay
+      for (let i = state.mines.length - 1; i >= 0; i--) {
+        state.mines[i].armTimer = Math.max(0, state.mines[i].armTimer - dt);
+        state.mines[i].life -= dt;
+        if (state.mines[i].life <= 0) state.mines.splice(i, 1);
+      }
+
+      for (let i = state.oilSpills.length - 1; i >= 0; i--) {
+        state.oilSpills[i].life -= dt;
+        if (state.oilSpills[i].life <= 0) state.oilSpills.splice(i, 1);
+      }
+
+      // Homing rockets
+      for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const p = state.projectiles[i];
+        p.life -= dt;
+        const targetCar = state.cars[p.target];
+
+        if (targetCar) {
+          const desiredAngle = Math.atan2(targetCar.y - p.y, targetCar.x - p.x);
+          let diff = desiredAngle - p.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          p.angle += Math.sign(diff) * Math.min(Math.abs(diff), 4.6 * dt);
+        }
+
+        const rocketSpd = 680;
+        p.vx = Math.cos(p.angle) * rocketSpd;
+        p.vy = Math.sin(p.angle) * rocketSpd;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        if (Math.random() < 0.8) {
+          spawnParticles(p.x, p.y, '#f43f5e', 1, 0.3);
+        }
+
+        if (targetCar && Math.hypot(p.x - targetCar.x, p.y - targetCar.y) < 34) {
+          hitRacerWithHazard(targetCar, p.owner, 'Homing Rocket');
+          state.projectiles.splice(i, 1);
+          continue;
+        }
+
+        if (p.life <= 0) {
+          spawnParticles(p.x, p.y, '#fb923c', 12, 0.9);
+          state.projectiles.splice(i, 1);
+        }
+      }
+
+      // Particles
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.life -= dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vx *= Math.pow(0.18, dt);
+        pt.vy *= Math.pow(0.18, dt);
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+
+      // Racers
+      const c1 = state.cars.p1;
+      const c2 = state.cars.p2;
+      if (!c1.finished) updateRacer(c1, c2, dt);
+      if (!c2.finished) updateRacer(c2, c1, dt);
+      resolveCarToCarCollision(c1, c2, dt);
+
+      // Cameras
+      for (const key of ['p1', 'p2']) {
+        const car = state.cars[key];
+        const cam = state.cameras[key];
+        const leadX = car.x + Math.cos(car.angle) * 75;
+        const leadY = car.y + Math.sin(car.angle) * 75;
+        cam.x += (leadX - cam.x) * Math.min(1, dt * 8.5);
+        cam.y += (leadY - cam.y) * Math.min(1, dt * 8.5);
+        cam.shake = Math.max(0, cam.shake - dt * 28);
+      }
+    }
+
+    function getRaceScore(racer) {
+      return (racer.lap - 1) + racer.progress;
+    }
+
+    function finishRace(winnerKey) {
+      if (state.phase === 'finished') return;
+      state.phase = 'finished';
+
+      const c1 = state.cars.p1;
+      const c2 = state.cars.p2;
+      const p1Won = winnerKey === 'p1';
+
+      dom.winnerBadge.textContent = p1Won ? 'Player 1 Victory' : 'Player 2 Victory';
+      dom.winnerTitle.textContent = p1Won ? `${c1.carDef.name} (P1) Wins!` : `${c2.carDef.name} (P2) Wins!`;
+      dom.winnerTitle.className = `font-display font-bold italic text-3xl sm:text-4xl uppercase mb-1 ${
+        p1Won ? 'text-cyan-300' : 'text-rose-400'
+      }`;
+      dom.winnerSubtitle.textContent = `Finished ${state.totalLaps} laps in ${formatRaceTime(state.raceTime)} on ${state.track.cfg.name}.`;
+
+      dom.raceSummaryStats.innerHTML = [
+        { label: 'Player 1', car: c1, accent: 'border-cyan-400/40 text-cyan-300' },
+        { label: 'Player 2', car: c2, accent: 'border-rose-500/40 text-rose-300' }
+      ].map(item => `
+        <div class="bg-slate-900/80 rounded-2xl p-3.5 border ${item.accent}">
+          <div class="font-display font-bold text-sm uppercase">${item.label} • ${item.car.carDef.name}</div>
+          <div class="text-xs text-slate-300 mt-1.5 space-y-1">
+            <div>Lucky Boxes Grabbed: <strong class="text-amber-300">${item.car.boxesCollected}</strong></div>
+            <div>Abilities Unleashed: <strong class="text-white">${item.car.abilitiesUsed}</strong></div>
+          </div>
+        </div>
+      `).join('');
+
+      dom.finishModal.classList.remove('hidden');
+      dom.finishModal.classList.add('flex');
+      sound.playTone(['C5', 'E5', 'G5', 'C6', 'G6'], '8n');
+    }
+
+    // =========================================================================
+    // 11. RENDERING (SPLIT-SCREEN CANVASES & HUD)
+    // =========================================================================
+    function formatRaceTime(sec) {
+      const mins = Math.floor(sec / 60);
+      const rem = sec % 60;
+      const whole = Math.floor(rem);
+      const tenths = Math.floor((rem - whole) * 10);
+      return `${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${tenths}`;
+    }
+
+    function drawTrack(ctx, track) {
+      const cfg = track.cfg;
+      const nodes = track.nodes;
+      const b = track.bounds;
+
+      // Ground fill
+      ctx.fillStyle = cfg.bg;
+      ctx.fillRect(b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY);
+
+      // Subtle tactical grid lines on ground
+      ctx.strokeStyle = cfg.grassAccent;
+      ctx.lineWidth = 2;
+      const gridStep = 160;
+      const startX = Math.floor(b.minX / gridStep) * gridStep;
+      const startY = Math.floor(b.minY / gridStep) * gridStep;
+      ctx.beginPath();
+      for (let gx = startX; gx <= b.maxX; gx += gridStep) {
+        ctx.moveTo(gx, b.minY);
+        ctx.lineTo(gx, b.maxY);
+      }
+      for (let gy = startY; gy <= b.maxY; gy += gridStep) {
+        ctx.moveTo(b.minX, gy);
+        ctx.lineTo(b.maxX, gy);
+      }
+      ctx.stroke();
+
+      // Helper to trace closed spline path
+      const traceSpline = () => {
+        ctx.beginPath();
+        for (let i = 0; i < nodes.length; i++) {
+          if (i === 0) ctx.moveTo(nodes[i].x, nodes[i].y);
+          else ctx.lineTo(nodes[i].x, nodes[i].y);
+        }
+        ctx.closePath();
+      };
+
+      // Outer border / kerb base
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      traceSpline();
+      ctx.strokeStyle = cfg.kerbA;
+      ctx.lineWidth = track.roadWidth + 28;
+      ctx.stroke();
+
+      // Dashed secondary kerb overlay
+      ctx.save();
+      traceSpline();
+      ctx.strokeStyle = cfg.kerbB;
+      ctx.lineWidth = track.roadWidth + 26;
+      ctx.setLineDash([36, 36]);
+      ctx.stroke();
+      ctx.restore();
+
+      // Main asphalt surface
+      traceSpline();
+      ctx.strokeStyle = cfg.road;
+      ctx.lineWidth = track.roadWidth;
+      ctx.stroke();
+
+      // Center racing line dashes
+      ctx.save();
+      traceSpline();
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.22)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([28, 34]);
+      ctx.stroke();
+      ctx.restore();
+
+      // Start / Finish Line Banner
+      const startNode = nodes[0];
+      ctx.save();
+      ctx.translate(startNode.x, startNode.y);
+      ctx.rotate(startNode.angle);
+      const bannerW = 24;
+      const bannerH = track.roadWidth * 0.96;
+      const squares = 8;
+      const sqH = bannerH / squares;
+      for (let r = 0; r < squares; r++) {
+        for (let c = 0; c < 2; c++) {
+          ctx.fillStyle = (r + c) % 2 === 0 ? '#ffffff' : '#0f172a';
+          ctx.fillRect(-bannerW / 2 + c * (bannerW / 2), -bannerH / 2 + r * sqH, bannerW / 2, sqH);
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawLuckyBoxes(ctx, boxes) {
+      for (const box of boxes) {
+        if (!box.active) continue;
+        ctx.save();
+        ctx.translate(box.x, box.y);
+        const pulse = 1 + Math.sin(box.spin * 1.5) * 0.08;
+        ctx.scale(pulse, pulse);
+
+        // Glow aura
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, 0, box.radius + 9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Box body
+        ctx.rotate(Math.sin(box.spin) * 0.22);
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(-18, -18, 36, 36, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Ribbon cross
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(-4, -18, 8, 36);
+        ctx.fillRect(-18, -4, 36, 8);
+
+        // Question mark
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 18px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('?', 0, 1);
+
+        ctx.restore();
+      }
+    }
+
+    function drawHazardsAndProjectiles(ctx) {
+      // Oil spills
+      for (const oil of state.oilSpills) {
+        ctx.save();
+        ctx.translate(oil.x, oil.y);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, oil.radius, oil.radius * 0.78, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Mines
+      for (const mine of state.mines) {
+        ctx.save();
+        ctx.translate(mine.x, mine.y);
+        const blink = Math.sin(performance.now() * 0.015) > 0;
+        ctx.fillStyle = blink ? '#ef4444' : '#facc15';
+        ctx.beginPath();
+        ctx.arc(0, 0, mine.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Homing Rockets
+      for (const p of state.projectiles) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle);
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.roundRect(-14, -6, 28, 12, 5);
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(14, 0);
+        ctx.lineTo(6, -5);
+        ctx.lineTo(6, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawCar(ctx, racer) {
+      const def = racer.carDef;
+      ctx.save();
+      ctx.translate(racer.x, racer.y);
+      ctx.rotate(racer.angle);
+
+      if (racer.ghostTimer > 0) {
+        ctx.globalAlpha = 0.48;
+      }
+      if (racer.shrinkTimer > 0) {
+        ctx.scale(0.66, 0.66);
+      }
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.beginPath();
+      ctx.roundRect(-24, -13, 52, 30, 8);
+      ctx.fill();
+
+      // Wheels
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-20, -17, 13, 5);
+      ctx.fillRect(-20, 12, 13, 5);
+      ctx.fillRect(8, -17, 14, 5);
+      ctx.fillRect(8, 12, 14, 5);
+
+      // Chassis
+      ctx.fillStyle = def.primary;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-25, -14, 52, 28, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      // Racing stripe
+      ctx.fillStyle = def.stripe;
+      ctx.fillRect(-22, -3, 46, 6);
+
+      // Cabin / cockpit
+      ctx.fillStyle = def.secondary;
+      ctx.beginPath();
+      ctx.roundRect(-9, -9, 21, 18, 4);
+      ctx.fill();
+
+      // Windshield tint
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(4, -7, 6, 14);
+
+      // Rear wing
+      ctx.fillStyle = def.secondary;
+      ctx.fillRect(-28, -15, 6, 30);
+
+      // Player tag indicator above car
+      ctx.rotate(-racer.angle);
+      ctx.font = 'bold 11px "Chakra Petch", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = racer.playerKey === 'p1' ? '#22d3ee' : '#fb7185';
+      ctx.fillText(racer.playerKey === 'p1' ? 'P1' : 'P2', 0, -25);
+
+      // Shield bubble
+      if (racer.shieldTimer > 0) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // EMP electric ring
+      if (racer.empTimer > 0) {
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 32, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawParticles(ctx) {
+      for (const pt of state.particles) {
+        const alpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function renderViewport(canvas, ctx, cam, focusKey) {
+      const w = canvas.width;
+      const h = canvas.height;
+      if (w === 0 || h === 0) return;
+
+      ctx.save();
+      ctx.fillStyle = state.track.cfg.bg;
+      ctx.fillRect(0, 0, w, h);
+
+      const shakeX = (Math.random() - 0.5) * cam.shake * 2;
+      const shakeY = (Math.random() - 0.5) * cam.shake * 2;
+      const minDim = Math.min(w, h);
+      const scale = cam.zoom * (minDim / 560);
+
+      ctx.translate(w / 2 + shakeX, h / 2 + shakeY);
+      ctx.scale(scale, scale);
+      ctx.translate(-cam.x, -cam.y);
+
+      drawTrack(ctx, state.track);
+      drawLuckyBoxes(ctx, state.luckyBoxes);
+      drawHazardsAndProjectiles(ctx);
+
+      // Draw rival first, then focus car on top
+      const otherKey = focusKey === 'p1' ? 'p2' : 'p1';
+      drawCar(ctx, state.cars[otherKey]);
+      drawCar(ctx, state.cars[focusKey]);
+      drawParticles(ctx);
+
+      ctx.restore();
+
+      // Offscreen rival indicator arrow
+      const focusCar = state.cars[focusKey];
+      const rivalCar = state.cars[otherKey];
+      const screenRivalX = w / 2 + (rivalCar.x - cam.x) * scale;
+      const screenRivalY = h / 2 + (rivalCar.y - cam.y) * scale;
+
+      if (screenRivalX < 24 || screenRivalX > w - 24 || screenRivalY < 24 || screenRivalY > h - 24) {
+        const ang = Math.atan2(screenRivalY - h / 2, screenRivalX - w / 2);
+        const ix = Math.max(36, Math.min(w - 36, w / 2 + Math.cos(ang) * (w * 0.42)));
+        const iy = Math.max(48, Math.min(h - 48, h / 2 + Math.sin(ang) * (h * 0.42)));
+
+        ctx.save();
+        ctx.translate(ix, iy);
+        ctx.rotate(ang);
+        ctx.fillStyle = otherKey === 'p1' ? '#22d3ee' : '#fb7185';
+        ctx.beginPath();
+        ctx.moveTo(12, 0);
+        ctx.lineTo(-8, -8);
+        ctx.lineTo(-4, 0);
+        ctx.lineTo(-8, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function updateAbilityHud(playerKey, ability) {
+      const iconEl = playerKey === 'p1' ? dom.p1AbilityIcon : dom.p2AbilityIcon;
+      const nameEl = playerKey === 'p1' ? dom.p1AbilityName : dom.p2AbilityName;
+      if (ability) {
+        iconEl.textContent = ability.icon;
+        iconEl.style.borderColor = ability.color;
+        nameEl.textContent = ability.name;
+      } else {
+        iconEl.textContent = '❓';
+        iconEl.style.borderColor = '#334155';
+        nameEl.textContent = 'Empty';
+      }
+    }
+
+    function updateHud() {
+      dom.raceTimer.textContent = formatRaceTime(state.raceTime);
+      const c1 = state.cars.p1;
+      const c2 = state.cars.p2;
+      const s1 = getRaceScore(c1);
+      const s2 = getRaceScore(c2);
+
+      const p1First = s1 >= s2;
+      dom.p1PosBadge.textContent = p1First ? '1ST' : '2ND';
+      dom.p1PosBadge.className = `font-display font-bold text-xs sm:text-sm px-2 py-0.5 rounded ${
+        p1First ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-white'
+      }`;
+
+      dom.p2PosBadge.textContent = !p1First ? '1ST' : '2ND';
+      dom.p2PosBadge.className = `font-display font-bold text-xs sm:text-sm px-2 py-0.5 rounded ${
+        !p1First ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-white'
+      }`;
+
+      dom.p1LapText.textContent = `LAP ${Math.min(c1.lap, state.totalLaps)}/${state.totalLaps}`;
+      dom.p2LapText.textContent = `LAP ${Math.min(c2.lap, state.totalLaps)}/${state.totalLaps}`;
+
+      dom.p1SpeedVal.textContent = Math.round(c1.speed * 0.36);
+      dom.p2SpeedVal.textContent = Math.round(c2.speed * 0.36);
+
+      dom.p1BoostBar.style.width = `${Math.round(c1.driftBoostCharge * 100)}%`;
+      dom.p2BoostBar.style.width = `${Math.round(c2.driftBoostCharge * 100)}%`;
+
+      const buildBadges = (car) => {
+        const list = [];
+        if (car.nitroTimer > 0) list.push(`<span class="px-1.5 py-0.5 rounded bg-orange-500/25 text-orange-300 text-[10px] font-bold">🔥 NITRO</span>`);
+        if (car.shieldTimer > 0) list.push(`<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300 text-[10px] font-bold">🛡️ SHIELD</span>`);
+        if (car.ghostTimer > 0) list.push(`<span class="px-1.5 py-0.5 rounded bg-fuchsia-500/25 text-fuchsia-300 text-[10px] font-bold">👻 GHOST</span>`);
+        if (car.shrinkTimer > 0) list.push(`<span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 text-[10px] font-bold">🔬 MINI</span>`);
+        if (car.empTimer > 0) list.push(`<span class="px-1.5 py-0.5 rounded bg-cyan-500/25 text-cyan-300 text-[10px] font-bold">⚡ EMP</span>`);
+        return list.join('');
+      };
+
+      dom.p1StatusBadges.innerHTML = buildBadges(c1);
+      dom.p2StatusBadges.innerHTML = buildBadges(c2);
+    }
+
+    // =========================================================================
+    // 12. MAIN ANIMATION LOOP & INPUT BINDINGS
+    // =========================================================================
+    function gameLoop(now) {
+      if (!state.lastFrameTime) state.lastFrameTime = now;
+      const rawDt = (now - state.lastFrameTime) / 1000;
+      state.lastFrameTime = now;
+      const dt = Math.min(0.05, Math.max(0.001, rawDt));
+
+      if (state.phase === 'countdown') {
+        state.countdownTimer -= dt;
+        const ceilVal = Math.ceil(state.countdownTimer);
+        if (ceilVal !== state.lastCountdownInt && ceilVal >= 1 && ceilVal <= 3) {
+          state.lastCountdownInt = ceilVal;
+          dom.countdownText.textContent = String(ceilVal);
+          sound.playCountdown(false);
+        }
+        if (state.countdownTimer <= 0) {
+          state.phase = 'racing';
+          dom.countdownText.textContent = 'GO!';
+          sound.playCountdown(true);
+          setTimeout(() => {
+            if (state.phase === 'racing') {
+              dom.countdownOverlay.classList.add('hidden');
+            }
+          }, 550);
+        }
+        updateHud();
+        renderViewport(dom.p1Canvas, ctx1, state.cameras.p1, 'p1');
+        renderViewport(dom.p2Canvas, ctx2, state.cameras.p2, 'p2');
+      } else if (state.phase === 'racing' || state.phase === 'finished') {
+        if (state.phase === 'racing') {
+          state.raceTime += dt;
+        }
+        updateWorld(dt);
+        updateHud();
+        renderViewport(dom.p1Canvas, ctx1, state.cameras.p1, 'p1');
+        renderViewport(dom.p2Canvas, ctx2, state.cameras.p2, 'p2');
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    function resizeCanvases() {
+      const p1Parent = dom.p1Canvas.parentElement;
+      const p2Parent = dom.p2Canvas.parentElement;
+      if (p1Parent) {
+        dom.p1Canvas.width = p1Parent.clientWidth;
+        dom.p1Canvas.height = p1Parent.clientHeight;
+      }
+      if (p2Parent) {
+        dom.p2Canvas.width = p2Parent.clientWidth;
+        dom.p2Canvas.height = p2Parent.clientHeight;
+      }
+    }
+
+    // Event Listeners
+    window.addEventListener('resize', resizeCanvases);
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        if (state.phase !== 'lobby') e.preventDefault();
+      }
+      state.keys.add(e.code);
+    });
+
+    window.addEventListener('keyup', (e) => {
+      state.keys.delete(e.code);
+    });
+
+    document.querySelectorAll('.touch-btn').forEach(btn => {
+      const key = btn.dataset.touch;
+      const press = (e) => {
+        e.preventDefault();
+        sound.init();
+        state.touch.add(key);
+      };
+      const release = (e) => {
+        e.preventDefault();
+        state.touch.delete(key);
+      };
+      btn.addEventListener('touchstart', press, { passive: false });
+      btn.addEventListener('touchend', release, { passive: false });
+      btn.addEventListener('touchcancel', release, { passive: false });
+      btn.addEventListener('mousedown', press);
+      btn.addEventListener('mouseup', release);
+      btn.addEventListener('mouseleave', release);
+    });
+
+    dom.soundToggleBtn.addEventListener('click', () => {
+      sound.enabled = !sound.enabled;
+      if (sound.enabled) sound.init();
+      dom.soundIcon.textContent = sound.enabled ? '🔊' : '🔇';
+      dom.soundLabel.textContent = sound.enabled ? 'SFX On' : 'Muted';
+    });
+
+    dom.startRaceBtn.addEventListener('click', startNewRace);
+    dom.restartRaceBtn.addEventListener('click', startNewRace);
+    dom.rematchBtn.addEventListener('click', startNewRace);
+    dom.backToGarageBtn.addEventListener('click', returnToGarage);
+    dom.modalGarageBtn.addEventListener('click', returnToGarage);
+
+    // Boot
+    renderLobby();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
